@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>世紀末拳法伝説 - SEIKIMATSU FIST</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root{--black:#000;--ink:#0a0a1a;--white:#fcfcfc;--yellow:#f8b800;--red:#e83800;--blue:#0058f8;--violet:#7878f8}
+    *,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;touch-action:none}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#000;color:#fcfcfc}
+    body{display:grid;place-items:center;font-family:"Press Start 2P",monospace}
+    body::after{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.12) 2px,rgba(0,0,0,.12) 4px)}
+    #machine{position:relative;width:256px;height:240px;transform-origin:center;overflow:hidden;background:#000;border:4px solid #3838b8;box-shadow:4px 4px 0 #000;image-rendering:pixelated}
+    canvas{display:block;width:256px;height:240px;image-rendering:pixelated}
+    #hud{position:absolute;left:4px;right:4px;top:4px;height:18px;display:flex;align-items:center;gap:6px;z-index:3;padding:3px 4px;background:#000;border:2px solid #7878f8;font-size:5px;letter-spacing:0;white-space:nowrap}
+    #score{color:#f8b800}.hpbar,.bossbar{display:flex;gap:1px}.hpbar i,.bossbar i{display:block;width:5px;height:6px;background:#301010;border:1px solid #000}.hpbar i.on{background:#e83800}
+    #boss-hud{position:absolute;left:36px;right:36px;top:25px;z-index:4;display:none;align-items:center;justify-content:center;gap:4px;padding:3px;background:#000;border:2px solid #e83800;color:#f8b800;font:7px "DotGothic16",monospace}
+    .bossbar i{width:9px}.bossbar i.on{background:#e83800}
+    #message{position:absolute;z-index:5;left:28px;right:28px;top:52px;min-height:20px;padding:2px 5px;display:none;text-align:center;background:#000;border:2px solid #fcfcfc;color:#f8b800;font:10px "DotGothic16",monospace;letter-spacing:1px}
+    #curtain{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#000}
+    #curtain.title{justify-content:flex-start;padding-top:52px;background:transparent;text-shadow:2px 2px #000}
+    h1{margin:0;color:#f8b800;font:20px "DotGothic16",monospace;letter-spacing:2px}
+    h2{margin:5px 0 0;color:#fcfcfc;font:9px "Press Start 2P",monospace;line-height:1.5}
+    #curtain-text{margin-top:14px;color:#f8b800;font:8px "Press Start 2P",monospace;line-height:2}
+    .blink{animation:blink .8s steps(1,end) infinite}@keyframes blink{50%{opacity:0}}
+    #controls{position:absolute;z-index:9;left:0;right:0;bottom:0;height:48px;padding:3px max(5px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:end;background:#0a0a1a;border-top:3px solid #7878f8}
+    .control-group{display:flex;gap:6px;align-items:end}.fc-btn{width:32px;height:32px;padding:0;border:3px solid #fcfcfc;border-radius:0;background:#3838b8;color:#fcfcfc;box-shadow:3px 3px 0 #000;font:11px "Press Start 2P",monospace}
+    .fc-btn.action{width:39px;height:35px;background:#e83800}.fc-btn.b{background:#f8b800;color:#000}.fc-btn:active,.fc-btn.pressed{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+    #rotate{display:none;position:fixed;inset:0;z-index:100;background:#000;align-items:center;justify-content:center;text-align:center;color:#f8b800;font:9px "Press Start 2P",monospace;line-height:2}
+    @media (orientation:portrait) and (max-width:600px){#rotate{display:flex}}
+    @media (prefers-reduced-motion:reduce){.blink{animation:none}}
+  </style>
+</head>
+<body>
+  <main id="machine" aria-label="世紀末拳法伝説ゲーム画面">
+    <canvas id="game" width="256" height="240"></canvas>
+    <div id="hud"><span id="score">SCORE 000000</span><span>HP</span><span class="hpbar" id="hpbar"></span><span id="stage">ST 1-1</span></div>
+    <div id="boss-hud"><span id="boss-name"></span><span class="bossbar" id="bossbar"></span></div>
+    <div id="message" role="status"></div>
+    <section id="curtain" class="title" aria-live="polite">
+      <h1>世紀末拳法伝説</h1><h2>SEIKIMATSU<br>FIST</h2>
+      <div id="curtain-text" class="blink">▶ PRESS START ◀<br><br>© 2026 TITANS</div>
+    </section>
+    <nav id="controls" aria-label="ゲーム操作">
+      <div class="control-group">
+        <button class="fc-btn" id="left" aria-label="左へ移動">◀</button>
+        <button class="fc-btn" id="right" aria-label="右へ移動">▶</button>
+        <button class="fc-btn" id="up" aria-label="ジャンプ">↑</button>
+      </div>
+      <div class="control-group">
+        <button class="fc-btn action b" id="kick" aria-label="B キック">B</button>
+        <button class="fc-btn action" id="punch" aria-label="A パンチ">A</button>
+      </div>
+    </nav>
+  </main>
+  <div id="rotate">端末を横向きにしてください<br>PLEASE ROTATE</div>
+  <script>
+  (() => {
+    "use strict";
+    const W=256,H=240,FLOOR=183,VIEW_BOTTOM=192;
+    const canvas=document.querySelector("#game"),g=canvas.getContext("2d",{alpha:false});
+    const machine=document.querySelector("#machine"),hud=document.querySelector("#hud");
+    const scoreEl=document.querySelector("#score"),stageEl=document.querySelector("#stage");
+    const hpEl=document.querySelector("#hpbar"),bossHud=document.querySelector("#boss-hud");
+    const bossNameEl=document.querySelector("#boss-name"),bossBarEl=document.querySelector("#bossbar");
+    const message=document.querySelector("#message"),curtain=document.querySelector("#curtain"),curtainText=document.querySelector("#curtain-text");
+    g.imageSmoothingEnabled=false;
+    const keys={left:false,right:false,up:false,a:false,b:false};
+    let mode="TITLE",frame=0,score=0,stage=1,scroll=0,spawnClock=0,boss=null,flash=0,shake=0,transition=0;
+    let enemies=[],particles=[],projectiles=[],audio=null,musicTimer=0,musicStep=0,musicMode="";
+    const player={x:40,y:FLOOR-31,vx:0,vy:0,w:16,h:31,hp:10,max:10,face:1,ground:true,attack:0,attackType:"",inv:0,walk:0,rush:0,punchTimes:[]};
+    const PAL={sky:["#401040","#783838","#b85030"],far:"#241838",mid:"#503038",ground:"#201818",sand:"#985038",ink:"#080810",skin:"#f8b080",skin2:"#d87858",blue:"#0058f8",cyan:"#00e8d8",white:"#fcfcfc",red:"#e83800",purple:"#6844fc",yellow:"#f8b800"};
+    const bossData=[{name:"ゴウザ",hp:24,color:"#e83800"},{name:"ガルダ",hp:30,color:"#6844fc"},{name:"ザン",hp:36,color:"#f8b800"}];
+
+    function fit(){
+      const safeH=innerHeight-8,s=Math.max(1,Math.floor(Math.min((innerWidth-8)/W,safeH/H)));
+      machine.style.transform=`scale(${s})`;
+    }
+    addEventListener("resize",fit);addEventListener("orientationchange",fit);fit();
+    function blocks(el,on,total=10){el.replaceChildren();for(let i=0;i<total;i++){const b=document.createElement("i");if(i<on)b.className="on";el.append(b)}}
+    function updateHud(){scoreEl.textContent=`SCORE ${String(score).padStart(6,"0")}`;stageEl.textContent=`ST ${stage}-1`;blocks(hpEl,Math.max(0,player.hp));if(boss){bossNameEl.textContent=boss.name;blocks(bossBarEl,Math.ceil(boss.hp/boss.max*10));bossHud.style.display="flex"}else bossHud.style.display="none"}
+    blocks(hpEl,10);
+    function say(text,t=70){message.textContent=text;message.style.display="block";message.dataset.until=String(frame+t)}
+    function clearSay(){if(Number(message.dataset.until||0)<frame)message.style.display="none"}
+
+    function getAudio(){if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==="suspended")audio.resume();return audio}
+    function tone(freq,dur=.07,type="square",vol=.035,when=0){
+      const a=getAudio(),o=a.createOscillator(),v=a.createGain();o.type=type;o.frequency.value=freq;v.gain.setValueAtTime(vol,a.currentTime+when);v.gain.exponentialRampToValueAtTime(.0001,a.currentTime+when+dur);o.connect(v).connect(a.destination);o.start(a.currentTime+when);o.stop(a.currentTime+when+dur)
+    }
+    function noise(dur=.05,vol=.025){const a=getAudio(),n=a.createBufferSource(),buf=a.createBuffer(1,Math.ceil(a.sampleRate*dur),a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const v=a.createGain();v.gain.setValueAtTime(vol,a.currentTime);v.gain.exponentialRampToValueAtTime(.0001,a.currentTime+dur);n.buffer=buf;n.connect(v).connect(a.destination);n.start()}
+    function sfx(kind){if(kind==="hit"){tone(90,.05,"square",.06);noise(.04,.035)}else if(kind==="kick"){tone(65,.09,"sawtooth",.06);noise(.06,.03)}else if(kind==="jump")tone(180,.09,"square",.035);else if(kind==="hurt"){tone(120,.14,"sawtooth",.05);tone(75,.16,"square",.04,.05)}else if(kind==="boom"){noise(.22,.07);tone(45,.2,"square",.06)}else if(kind==="start"){tone(262,.08);tone(392,.11,"square",.04,.09)}}
+    const melodies=[[262,330,392,330,294,349,440,349],[294,349,440,523,440,392,349,294],[330,392,494,587,494,440,392,330]];
+    function musicTick(){
+      if(!audio||audio.state!=="running"||!["PLAY","BOSS"].includes(mode))return;
+      const wanted=mode,delay=wanted==="BOSS"?110:140;if(musicMode!==wanted){musicMode=wanted;musicStep=0}
+      const mel=melodies[(stage-1)%3],i=musicStep%16,n=mel[i%8]*(wanted==="BOSS"?(i%4===3?1.5:1):1);
+      tone(n,.075,"square",.018);tone(n*.75,.06,"square",.01,.035);tone(stage===3?82:65,.12,"triangle",.025);
+      if(i%2===0)noise(.035,i%4===0?.022:.012);musicStep++;musicTimer=setTimeout(musicTick,delay)
+    }
+    function ensureMusic(){clearTimeout(musicTimer);musicMode="";musicTick()}
+
+    function start(){
+      getAudio();sfx("start");mode="PLAY";frame=0;score=0;stage=1;scroll=0;enemies=[];particles=[];projectiles=[];boss=null;transition=0;
+      Object.assign(player,{x:40,y:FLOOR-31,vx:0,vy:0,hp:10,inv:0,attack:0,rush:0,punchTimes:[]});
+      curtain.style.display="none";spawnClock=20;updateHud();ensureMusic()
+    }
+    function continueStage(){getAudio();mode="PLAY";enemies=[];projectiles=[];boss=null;transition=0;Object.assign(player,{x:40,y:FLOOR-31,vx:0,vy:0,hp:10,inv:90,attack:0,rush:0});curtain.style.display="none";spawnClock=30;ensureMusic()}
+    function showCurtain(title,text,klass=""){
+      curtain.style.display="flex";curtain.className=klass;curtain.querySelector("h1").textContent=title;curtain.querySelector("h2").textContent="";curtainText.textContent=text;curtainText.className="blink"
+    }
+
+    function pressA(){
+      if(mode==="TITLE"){start();return}if(mode==="GAMEOVER"){continueStage();return}if(mode==="ENDING"){location.reload();return}
+      if(!["PLAY","BOSS"].includes(mode)||player.attack>0)return;
+      const now=performance.now();player.punchTimes=player.punchTimes.filter(t=>now-t<400);player.punchTimes.push(now);
+      if(player.punchTimes.length>=3){player.rush=38;player.attack=38;player.attackType="rush";player.punchTimes=[];say("あたたたたっ！",45)}else{player.attack=10;player.attackType="punch"}
+    }
+    function pressB(){if(["PLAY","BOSS"].includes(mode)&&player.attack<=0){player.attack=17;player.attackType="kick";sfx("kick")}}
+    const codeMap={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",KeyZ:"a",Space:"a",KeyX:"b",Enter:"a"};
+    addEventListener("keydown",e=>{const k=codeMap[e.code];if(!k)return;e.preventDefault();if(!keys[k]){keys[k]=true;if(k==="a")pressA();if(k==="b")pressB()}});
+    addEventListener("keyup",e=>{const k=codeMap[e.code];if(k){e.preventDefault();keys[k]=false}});
+    function bind(id,key,action){
+      const el=document.querySelector(`#${id}`),off=e=>{keys[key]=false;el.classList.remove("pressed");if(e.pointerId!==undefined&&el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId)};
+      el.addEventListener("pointerdown",e=>{e.preventDefault();getAudio();el.setPointerCapture(e.pointerId);keys[key]=true;el.classList.add("pressed");action()});
+      el.addEventListener("pointerup",off);el.addEventListener("pointercancel",off)
+    }
+    bind("left","left",()=>{});bind("right","right",()=>{});bind("up","up",()=>{});bind("punch","a",pressA);bind("kick","b",pressB);
+    let lastTap=0;document.addEventListener("touchstart",e=>{const n=Date.now();if(n-lastTap<300)e.preventDefault();lastTap=n},{passive:false});
+    document.addEventListener("dblclick",e=>e.preventDefault());document.addEventListener("contextmenu",e=>e.preventDefault());
+
+    function makeEnemy(type,x=260){
+      const colors=["#f8b800","#e83800","#6844fc"],e={type,x,y:FLOOR-25,vx:-.45-stage*.04,vy:0,w:14,h:25,hp:2,max:2,face:-1,attack:0,dead:0,freeze:0,color:colors[type],anim:0,cool:30+Math.random()*50};
+      if(type===1)e.vx=-1.1-stage*.08;if(type===2)e.vx=-.25;enemies.push(e)
+    }
+    function makeBoss(){
+      const d=bossData[stage-1];boss={type:3,x:230,y:FLOOR-38,vx:-.5,vy:0,w:24,h:38,hp:d.hp,max:d.hp,face:-1,attack:0,dead:0,freeze:0,color:d.color,anim:0,cool:45,name:d.name};
+      enemies.push(boss);mode="BOSS";say(`${d.name} あらわる！`,90);ensureMusic();updateHud()
+    }
+    function hitbox(a,b,pad=0){return a.x<b.x+b.w+pad&&a.x+a.w+pad>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+    function damageEnemy(e,amount,rushHit=false){
+      if(e.dead||e.freeze>0)return;e.hp-=amount;e.vx=player.face*(rushHit?.7:1.8);flash=3;shake=3;sfx("hit");
+      for(let i=0;i<4;i++)particles.push({x:e.x+e.w/2,y:e.y+9,vx:(Math.random()-.5)*2,vy:-Math.random()*2,life:15,color:"#f8b800"});
+      if(e.hp<=0){if(rushHit){e.freeze=45;e.vx=0;say(e===boss?"ひでぶっ！":"……もう死んでいる",55)}else{e.dead=35;e.vx=player.face*2.4;e.vy=-3;score+=e===boss?1000:100}}
+    }
+    function attackCheck(){
+      if(player.attack<=0)return;
+      const active=player.attackType==="rush"?(player.attack%4===0):(player.attackType==="kick"?player.attack===11:player.attack===6);if(!active)return;
+      const box={x:player.face>0?player.x+12:player.x-15,y:player.y+7,w:19,h:18};
+      enemies.forEach(e=>{if(!e.dead&&e.freeze<=0&&hitbox(box,e)){damageEnemy(e,player.attackType==="kick"?2:1,player.attackType==="rush")}})
+    }
+    function hurt(amount){
+      if(player.inv>0||mode==="CLEAR")return;player.hp-=amount;player.inv=60;player.vx=-player.face*2;player.vy=-2;shake=6;sfx("hurt");updateHud();
+      if(player.hp<=0){mode="GAMEOVER";clearTimeout(musicTimer);setTimeout(()=>showCurtain("GAME OVER","A / TAP TO CONTINUE"),450)}
+    }
+    function updatePlayer(){
+      if(!["PLAY","BOSS"].includes(mode))return;
+      const accel=.22;if(keys.left){player.vx=Math.max(-1.5,player.vx-accel);player.face=-1}if(keys.right){player.vx=Math.min(1.5,player.vx+accel);player.face=1}
+      if(!keys.left&&!keys.right)player.vx*=.72;
+      if(keys.up&&player.ground){player.vy=-4.5;player.ground=false;sfx("jump")}
+      player.vy+=.25;player.x+=player.vx;player.y+=player.vy;
+      if(player.y>=FLOOR-player.h){player.y=FLOOR-player.h;player.vy=0;player.ground=true}
+      player.x=Math.max(6,Math.min(230,player.x));if(player.x>150&&mode==="PLAY"){const d=player.x-150;player.x=150;scroll+=d}
+      if(Math.abs(player.vx)>.2&&player.ground)player.walk=(player.walk+1)%18;else player.walk=0;
+      if(player.attack>0)player.attack--;if(player.rush>0)player.rush--;if(player.inv>0)player.inv--;attackCheck()
+    }
+    function updateEnemies(){
+      for(const e of enemies){
+        e.anim=(e.anim+1)%24;
+        if(e.freeze>0){e.freeze--;if(e.freeze===0){e.dead=22;score+=e===boss?1100:200;sfx("boom");for(let i=0;i<18;i++)particles.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:(Math.random()-.5)*3.5,vy:(Math.random()-.7)*3,life:25+Math.random()*15,color:i%2?e.color:"#f8b800"})}continue}
+        if(e.dead>0){e.dead--;e.x+=e.vx;e.y+=e.vy;e.vy+=.22;continue}
+        const dx=player.x-e.x;e.face=dx<0?-1:1;e.cool--;
+        if(e.type===2||e===boss&&stage>1){
+          if(Math.abs(dx)>55)e.vx=e.face*.25;else e.vx*=.7;
+          if(e.cool<=0){projectiles.push({x:e.x+(e.face>0?e.w:-5),y:e.y+8,vx:e.face*(e===boss?1.8:1.2),life:150});e.cool=e===boss?35:85}
+        }else if(e.type===1){e.vx=e.face*(Math.abs(dx)>24?1.15:.25)}
+        else e.vx=e.face*(e===boss?.75:.42);
+        if(Math.abs(dx)<e.w+8&&Math.abs(player.y-e.y)<25&&e.cool<=0){e.attack=12;e.cool=e===boss?32:55}
+        if(e.attack>0){e.attack--;if(e.attack===6&&Math.abs(dx)<e.w+12)hurt(e===boss&&stage===3?2:1)}
+        e.x+=e.vx;e.y+=e.vy;if(e.x<-30)e.x=-30;
+      }
+      enemies=enemies.filter(e=>e.dead!==1&&e.x<290);
+      for(const p of projectiles){p.x+=p.vx;p.life--;if(hitbox({x:p.x,y:p.y,w:6,h:6},player)){p.life=0;hurt(1)}}projectiles=projectiles.filter(p=>p.life>0&&p.x>-10&&p.x<266);
+      if(boss&&boss.dead===1){boss=null;mode="CLEAR";transition=150;clearTimeout(musicTimer);score+=player.hp*50;say(stage===3?"……もう終わっている":"STAGE CLEAR",100);updateHud()}
+    }
+    function updateStage(){
+      if(mode==="PLAY"){
+        spawnClock--;const active=enemies.filter(e=>!e.dead).length;
+        if(spawnClock<=0&&active<Math.min(5,2+stage)){makeEnemy((Math.random()*3)|0);spawnClock=45+Math.random()*45}
+        if(scroll>620+stage*80&&!boss){enemies=[];projectiles=[];makeBoss()}
+      }else if(mode==="CLEAR"&&--transition<=0){
+        if(stage===3){mode="ENDING";showCurtain("荒野に朝が来た","THE END\n\nA / TAP TO TITLE");curtain.style.background="transparent"}
+        else{stage++;scroll=0;enemies=[];projectiles=[];boss=null;mode="PLAY";player.x=40;player.hp=Math.min(10,player.hp+3);spawnClock=35;updateHud();ensureMusic()}
+      }
+    }
+    function updateParticles(){for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.life--}particles=particles.filter(p=>p.life>0)}
+
+    const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x|0,y|0,w|0,h|0)};
+    function drawBackground(){
+      R(0,0,W,76,PAL.sky[0]);R(0,76,W,45,PAL.sky[1]);R(0,121,W,72,PAL.sky[2]);
+      const sunX=205-((scroll*.08)|0)%280;R(sunX,52,24,24,"#f8b800");R(sunX,57,24,3,PAL.sky[1]);R(sunX,66,24,3,PAL.sky[1]);
+      const far=-(scroll*.25|0)%64;for(let x=far-64;x<W+64;x+=64){R(x,72,22,72,PAL.far);R(x+4,65,10,7,PAL.far);R(x+27,91,31,53,PAL.far);for(let y=82;y<132;y+=13)R(x+5,y,3,5,"#784038")}
+      const mid=-(scroll*.5|0)%48;for(let x=mid-48;x<W+48;x+=48){R(x,126,16,25,PAL.mid);R(x+7,120,9,6,PAL.mid);R(x+21,135,24,16,PAL.mid);R(x+31,128,8,7,PAL.mid)}
+      R(0,151,W,42,PAL.ground);const ground=-(scroll|0)%16;for(let x=ground-16;x<W+16;x+=16){R(x,154,13,4,PAL.sand);R(x+5,163,11,3,"#503028");R(x,175,7,4,PAL.sand);R(x+11,184,5,3,"#503028")}
+      R(0,193,W,47,"#080810")
+    }
+    function drawFighter(o,isPlayer=false){
+      if(isPlayer&&player.inv>0&&((player.inv>>2)&1))return;
+      const x=o.x|0,y=o.y|0,f=o.face||1,walk=((o.walk||o.anim)/6|0)%3,ink=PAL.ink,skin=isPlayer?PAL.skin:PAL.skin2,cloth=isPlayer?PAL.blue:o.color;
+      const rx=(dx,w)=>f>0?x+dx:x+o.w-dx-w;
+      R(rx(4,5),y,8,8,ink);R(rx(5,4),y+1,7,6,skin);R(rx(10,2),y+3,2,2,PAL.white);
+      R(rx(3,10),y+8,10,13,ink);R(rx(4,8),y+9,8,11,cloth);R(rx(5,6),y+10,6,4,isPlayer?PAL.cyan:skin);
+      const attack=o.attack>0,reach=attack?(o.attackType==="kick"?13:9):0;
+      R(rx(f>0?11-reach:11,3+reach),y+10,3+reach,4,ink);R(rx(f>0?12-reach:12,2+reach),y+11,2+reach,2,skin);
+      R(rx(1,4),y+10,4,10,ink);R(rx(2,2),y+11,2,8,skin);
+      const legA=walk===1?1:4,legB=walk===2?8:5;R(rx(3,5),y+20,5,10,ink);R(rx(4,3),y+20,3,8,cloth);R(rx(legA,6),y+28,6,3,ink);R(rx(9,4),y+20,4,9,ink);R(rx(legB,6),y+28,6,3,ink);
+      if(isPlayer){R(rx(4,2),y+5,2,10,PAL.white);R(rx(4,7),y+8,7,2,PAL.cyan)}
+    }
+    function drawEnemy(e){
+      if(e.dead>0){const oldY=e.y;e.y=oldY+e.h;g.save();g.translate(0,(oldY+e.h)*2);g.scale(1,-1);drawFighter(e);g.restore();e.y=oldY;return}
+      drawFighter(e);if(e.type===2){R(e.x+3,e.y-3,9,3,PAL.purple)}if(e===boss){R(e.x+15,e.y+7,8,22,PAL.ink);R(e.x+16,e.y+8,6,19,e.color)}
+    }
+    function drawProjectile(p){R(p.x,p.y,6,2,PAL.white);R(p.x+2,p.y-2,2,6,PAL.purple)}
+    function drawParticles(){for(const p of particles)R(p.x,p.y,p.life>15?3:2,p.life>15?3:2,p.color)}
+    function drawTitleScene(){
+      drawBackground();R(18,135,22,48,PAL.ink);R(22,124,12,11,PAL.ink);R(48,148,29,35,PAL.ink);R(185,142,35,41,PAL.ink);
+      R(0,183,W,57,PAL.ink)
+    }
+    function draw(){
+      g.save();if(shake)g.translate(((Math.random()*shake)|0)-shake/2,((Math.random()*shake)|0)-shake/2);
+      drawBackground();if(mode==="TITLE")drawTitleScene();else{for(const p of projectiles)drawProjectile(p);for(const e of enemies)drawEnemy(e);drawFighter(player,true);drawParticles()}
+      if(flash)R(0,0,W,VIEW_BOTTOM,"rgba(248,184,0,.18)");g.restore()
+    }
+    function loop(){
+      frame++;if(shake)shake--;if(flash)flash--;clearSay();if(mode!=="TITLE"&&mode!=="ENDING"&&mode!=="GAMEOVER"){updatePlayer();updateEnemies();updateStage();updateParticles();updateHud()}draw();requestAnimationFrame(loop)
+    }
+    curtain.addEventListener("pointerdown",e=>{e.preventDefault();pressA()});
+    addEventListener("pagehide",()=>{clearTimeout(musicTimer);if(audio&&audio.state==="running")audio.suspend()});
+    addEventListener("pageshow",()=>{if(audio&&["PLAY","BOSS"].includes(mode)){audio.resume();ensureMusic()}});
+    updateHud();loop()
+  })();
+  </script>
+</body>
+</html>
