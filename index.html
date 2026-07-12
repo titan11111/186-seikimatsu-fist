@@ -11,7 +11,8 @@
   <style>
     :root{--black:#000;--ink:#0a0a1a;--white:#fcfcfc;--yellow:#f8b800;--red:#e83800;--blue:#0058f8;--violet:#7878f8}
     *,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;touch-action:none}
-    html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#000;color:#fcfcfc}
+    html,body{position:fixed;width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#000;color:#fcfcfc}
+    ::selection{background:transparent;color:inherit}
     body{display:grid;place-items:center;font-family:"Press Start 2P",monospace}
     body::after{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.12) 2px,rgba(0,0,0,.12) 4px)}
     #machine{position:relative;width:256px;height:240px;transform-origin:center;overflow:hidden;background:#000;border:4px solid #3838b8;box-shadow:4px 4px 0 #000;image-rendering:pixelated}
@@ -28,8 +29,11 @@
     #curtain-text{margin-top:14px;color:#f8b800;font:8px "Press Start 2P",monospace;line-height:2}
     .blink{animation:blink .8s steps(1,end) infinite}@keyframes blink{50%{opacity:0}}
     #controls{position:absolute;z-index:9;left:0;right:0;bottom:0;height:48px;padding:3px max(5px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:end;background:#0a0a1a;border-top:3px solid #7878f8}
-    .control-group{display:flex;gap:6px;align-items:end}.fc-btn{width:32px;height:32px;padding:0;border:3px solid #fcfcfc;border-radius:0;background:#3838b8;color:#fcfcfc;box-shadow:3px 3px 0 #000;font:11px "Press Start 2P",monospace}
-    .fc-btn.action{width:39px;height:35px;background:#e83800}.fc-btn.b{background:#f8b800;color:#000}.fc-btn:active,.fc-btn.pressed{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+    .control-group{display:flex;gap:12px;align-items:end}.fc-btn{position:relative;width:36px;height:36px;padding:0;border:3px solid #fcfcfc;border-radius:0;background:#3838b8;color:#fcfcfc;box-shadow:3px 3px 0 #000;font:11px "Press Start 2P",monospace}
+    .fc-btn::before{content:"";position:absolute;inset:-6px}
+    .fc-btn.action{width:42px;height:38px;background:#e83800}.fc-btn.b{background:#f8b800;color:#000}.fc-btn:active,.fc-btn.pressed{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+    #sound{position:absolute;z-index:10;right:5px;top:26px;width:24px;height:20px;font-size:7px;background:#00a800}
+    #sound::before{inset:-14px}
     #rotate{display:none;position:fixed;inset:0;z-index:100;background:#000;align-items:center;justify-content:center;text-align:center;color:#f8b800;font:9px "Press Start 2P",monospace;line-height:2}
     @media (orientation:portrait) and (max-width:600px){#rotate{display:flex}}
     @media (prefers-reduced-motion:reduce){.blink{animation:none}}
@@ -46,6 +50,7 @@
     <div id="hud"><span id="score">SCORE 000000</span><span>HP</span><span class="hpbar" id="hpbar"></span><span id="stage">ST 1-1</span></div>
     <div id="boss-hud"><span id="boss-name"></span><span class="bossbar" id="bossbar"></span></div>
     <div id="message" role="status"></div>
+    <button class="fc-btn" id="sound" aria-label="音を消す">♪</button>
     <section id="curtain" class="title" aria-live="polite">
       <h1>世紀末拳法伝説</h1><h2>SEIKIMATSU<br>FIST</h2>
       <div id="curtain-text" class="blink">▶ PRESS START ◀<br><br>© 2026 TITANS</div>
@@ -77,6 +82,7 @@
     const keys={left:false,right:false,up:false,a:false,b:false};
     let mode="TITLE",frame=0,score=0,stage=1,scroll=0,spawnClock=0,boss=null,flash=0,shake=0,transition=0;
     let enemies=[],particles=[],projectiles=[],audio=null,musicTimer=0,musicStep=0,musicMode="";
+    let soundOn=true;try{soundOn=localStorage.getItem("seikimatsu-sound")!=="off"}catch(_){}
     const player={x:40,y:FLOOR-31,vx:0,vy:0,w:16,h:31,hp:10,max:10,face:1,ground:true,attack:0,attackType:"",inv:0,walk:0,rush:0,punchTimes:[]};
     const PAL={sky:["#401040","#783838","#b85030"],far:"#241838",mid:"#503038",ground:"#201818",sand:"#985038",ink:"#080810",skin:"#f8b080",skin2:"#d87858",blue:"#0058f8",cyan:"#00e8d8",white:"#fcfcfc",red:"#e83800",purple:"#6844fc",yellow:"#f8b800"};
     const bossData=[{name:"ゴウザ",hp:24,color:"#e83800"},{name:"ガルダ",hp:30,color:"#6844fc"},{name:"ザン",hp:36,color:"#f8b800"}];
@@ -94,9 +100,10 @@
 
     function getAudio(){if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==="suspended")audio.resume();return audio}
     function tone(freq,dur=.07,type="square",vol=.035,when=0){
+      if(!soundOn)return;
       const a=getAudio(),o=a.createOscillator(),v=a.createGain();o.type=type;o.frequency.value=freq;v.gain.setValueAtTime(vol,a.currentTime+when);v.gain.exponentialRampToValueAtTime(.0001,a.currentTime+when+dur);o.connect(v).connect(a.destination);o.start(a.currentTime+when);o.stop(a.currentTime+when+dur)
     }
-    function noise(dur=.05,vol=.025){const a=getAudio(),n=a.createBufferSource(),buf=a.createBuffer(1,Math.ceil(a.sampleRate*dur),a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const v=a.createGain();v.gain.setValueAtTime(vol,a.currentTime);v.gain.exponentialRampToValueAtTime(.0001,a.currentTime+dur);n.buffer=buf;n.connect(v).connect(a.destination);n.start()}
+    function noise(dur=.05,vol=.025){if(!soundOn)return;const a=getAudio(),n=a.createBufferSource(),buf=a.createBuffer(1,Math.ceil(a.sampleRate*dur),a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const v=a.createGain();v.gain.setValueAtTime(vol,a.currentTime);v.gain.exponentialRampToValueAtTime(.0001,a.currentTime+dur);n.buffer=buf;n.connect(v).connect(a.destination);n.start()}
     function sfx(kind){if(kind==="hit"){tone(90,.05,"square",.06);noise(.04,.035)}else if(kind==="kick"){tone(65,.09,"sawtooth",.06);noise(.06,.03)}else if(kind==="jump")tone(180,.09,"square",.035);else if(kind==="hurt"){tone(120,.14,"sawtooth",.05);tone(75,.16,"square",.04,.05)}else if(kind==="boom"){noise(.22,.07);tone(45,.2,"square",.06)}else if(kind==="start"){tone(262,.08);tone(392,.11,"square",.04,.09)}}
     const melodies=[[262,330,392,330,294,349,440,349],[294,349,440,523,440,392,349,294],[330,392,494,587,494,440,392,330]];
     function musicTick(){
@@ -107,6 +114,11 @@
       if(i%2===0)noise(.035,i%4===0?.022:.012);musicStep++;musicTimer=setTimeout(musicTick,delay)
     }
     function ensureMusic(){clearTimeout(musicTimer);musicMode="";musicTick()}
+    function toggleSound(){
+      soundOn=!soundOn;const el=document.querySelector("#sound");el.textContent=soundOn?"♪":"×";el.setAttribute("aria-label",soundOn?"音を消す":"音を出す");
+      try{localStorage.setItem("seikimatsu-sound",soundOn?"on":"off")}catch(_){}
+      if(soundOn){getAudio();ensureMusic()}else clearTimeout(musicTimer)
+    }
 
     function start(){
       getAudio();sfx("start");mode="PLAY";frame=0;score=0;stage=1;scroll=0;enemies=[];particles=[];projectiles=[];boss=null;transition=0;
@@ -130,12 +142,15 @@
     addEventListener("keyup",e=>{const k=codeMap[e.code];if(k){e.preventDefault();keys[k]=false}});
     function bind(id,key,action){
       const el=document.querySelector(`#${id}`),off=e=>{keys[key]=false;el.classList.remove("pressed");if(e.pointerId!==undefined&&el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId)};
-      el.addEventListener("pointerdown",e=>{e.preventDefault();getAudio();el.setPointerCapture(e.pointerId);keys[key]=true;el.classList.add("pressed");action()});
+      el.addEventListener("pointerdown",e=>{e.preventDefault();getAudio();el.setPointerCapture(e.pointerId);keys[key]=true;el.classList.add("pressed");if(navigator.vibrate)navigator.vibrate(12);action()});
       el.addEventListener("pointerup",off);el.addEventListener("pointercancel",off)
     }
     bind("left","left",()=>{});bind("right","right",()=>{});bind("up","up",()=>{});bind("punch","a",pressA);bind("kick","b",pressB);
+    document.querySelector("#sound").textContent=soundOn?"♪":"×";document.querySelector("#sound").setAttribute("aria-label",soundOn?"音を消す":"音を出す");
+    bind("sound","sound",toggleSound);
     let lastTap=0;document.addEventListener("touchstart",e=>{const n=Date.now();if(n-lastTap<300)e.preventDefault();lastTap=n},{passive:false});
     document.addEventListener("dblclick",e=>e.preventDefault());document.addEventListener("contextmenu",e=>e.preventDefault());
+    document.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});document.addEventListener("selectstart",e=>e.preventDefault());document.addEventListener("dragstart",e=>e.preventDefault());
 
     function makeEnemy(type,x=260){
       const colors=["#f8b800","#e83800","#6844fc"],e={type,x,y:FLOOR-25,vx:-.45-stage*.04,vy:0,w:14,h:25,hp:2,max:2,face:-1,attack:0,dead:0,freeze:0,color:colors[type],anim:0,cool:30+Math.random()*50};
@@ -243,6 +258,7 @@
       frame++;if(shake)shake--;if(flash)flash--;clearSay();if(mode!=="TITLE"&&mode!=="ENDING"&&mode!=="GAMEOVER"){updatePlayer();updateEnemies();updateStage();updateParticles();updateHud()}draw();requestAnimationFrame(loop)
     }
     curtain.addEventListener("pointerdown",e=>{e.preventDefault();pressA()});
+    addEventListener("error",()=>say("SYSTEM ERROR",240));
     addEventListener("pagehide",()=>{clearTimeout(musicTimer);if(audio&&audio.state==="running")audio.suspend()});
     addEventListener("pageshow",()=>{if(audio&&["PLAY","BOSS"].includes(mode)){audio.resume();ensureMusic()}});
     updateHud();loop()
